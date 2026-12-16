@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Tameem dogfight</title>
+<meta name="claude:search" content="An online 3D jet fighter dogfight game. Pick one of three jets, then fly over a 100 mile world of mountains, forests, desert, lakes and cities, shooting cannons and lock-on missiles at friends who join with the same room code. Works with keyboard on PC and touch controls on phones in landscape.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--ink:#eef3f7;--dim:#9fb0bf;--acc:#ff5a36;--ok:#4fe08a;--panel:#0d1218d9;--line:#ffffff22}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%;overflow:hidden;background:#0b0f14;color:var(--ink);font:16px/1.4 Rajdhani,"Segoe UI",system-ui,sans-serif;-webkit-user-select:none;user-select:none;touch-action:none}
+canvas{display:block}
+#gl,#hud{position:fixed;inset:0;width:100%;height:100%}
+#hud{pointer-events:none}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.btn{background:var(--acc);border:0;border-radius:10px;padding:12px 22px;font-weight:700;font-size:20px;min-height:48px;color:#fff}
+.btn.ghost{background:#ffffff14;border:1px solid var(--line);font-weight:600;font-size:17px}
+/* menu */
+#menu{position:fixed;inset:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);background:linear-gradient(90deg,#0b0f14f2 0,#0b0f14cc 46%,#0b0f1400 75%);overflow:auto}
+#menu .col{padding:clamp(14px,3vw,40px);display:flex;flex-direction:column;gap:14px;max-width:620px}
+h1{margin:0;font-size:clamp(34px,5vw,56px);line-height:1;font-weight:700}
+h1 span{color:var(--acc)}
+.tag{color:var(--dim);margin:0;font-size:17px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+label.f{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--dim);flex:1 1 140px}
+input[type=text]{font:inherit;font-size:18px;background:#ffffff10;border:1px solid var(--line);border-radius:8px;color:var(--ink);padding:9px 12px;min-height:44px;text-transform:uppercase;width:100%}
+.jets{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.jet{background:#ffffff0c;border:2px solid transparent;border-radius:12px;padding:10px;text-align:left}
+.jet[aria-pressed=true]{border-color:var(--acc);background:#ff5a361c}
+.jet b{display:block;font-size:20px}
+.jet i{font-style:normal;color:var(--dim);font-size:13px}
+.stats{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;font-size:14px;align-items:center}
+.bar{height:8px;background:#ffffff18;border-radius:4px;overflow:hidden}.bar i{display:block;height:100%;background:var(--acc)}
+.pros{font-size:15px;margin:0}.pros b{color:var(--ok)}.pros em{color:#ff8a7a;font-style:normal;font-weight:700}
+.help{color:var(--dim);font-size:14px;margin:0}
+.check{display:flex;gap:8px;align-items:center;font-size:15px;min-height:44px}
+.check input{width:22px;height:22px;accent-color:var(--acc)}
+#net{font-size:14px;color:var(--dim)}
+/* in-game */
+#panel{position:fixed;right:12px;bottom:12px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 14px;width:250px;font-variant-numeric:tabular-nums;pointer-events:none}
+#panel .l{display:flex;justify-content:space-between;font-size:15px;color:var(--dim)}
+#panel .v{color:var(--ink);font-weight:700;font-size:20px;white-space:nowrap}
+#hp{height:12px;background:#ffffff1c;border-radius:6px;overflow:hidden;margin:3px 0 8px}#hp i{display:block;height:100%;background:var(--ok);transition:width .2s}
+#rl{height:4px;background:#ffffff1c;border-radius:2px;overflow:hidden;margin-top:2px}#rl i{display:block;height:100%;background:#ffd34a;width:0}
+#top{position:fixed;left:12px;top:10px;right:12px;display:flex;gap:12px;align-items:start;pointer-events:none}
+#feed{margin-left:auto;text-align:right;font-size:15px;text-shadow:0 1px 3px #000}
+#feed div{background:#0008;padding:2px 8px;border-radius:6px;margin-bottom:3px;display:inline-block}
+#info{font-size:14px;color:#dfe7ee;text-shadow:0 1px 3px #000;background:#0006;padding:4px 10px;border-radius:8px}
+#topbtns{pointer-events:auto;display:flex;gap:6px}
+.sm{background:#0009;border:1px solid var(--line);border-radius:8px;padding:6px 10px;min-height:40px;font-size:15px}
+#warn{position:fixed;left:50%;top:22%;transform:translateX(-50%);font-size:clamp(22px,4vw,36px);font-weight:700;color:#ff4030;text-shadow:0 0 12px #000;pointer-events:none;text-align:center}
+#over{position:fixed;inset:0;display:grid;place-items:center;background:#000a}
+#over .box{background:#111821;border:1px solid var(--line);border-radius:14px;padding:24px 28px;text-align:center;max-width:92vw}
+#over h2{margin:0 0 6px;font-size:34px;color:var(--acc)}
+#over p{margin:0 0 16px;color:var(--dim)}
+#score{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);background:#111821f0;border:1px solid var(--line);border-radius:12px;padding:14px 18px;min-width:300px}
+#score table{border-collapse:collapse;width:100%;font-size:16px}#score td,#score th{padding:4px 10px;text-align:left}
+#score th{color:var(--dim);font-weight:600}
+#load{position:fixed;inset:0;display:grid;place-items:center;background:#0b0f14;font-size:20px;color:var(--dim);z-index:9}
+#rotate{position:fixed;inset:0;display:none;place-items:center;background:#0b0f14;z-index:20;text-align:center;font-size:22px;padding:30px}
+@media (orientation:portrait) and (pointer:coarse){#rotate{display:grid}}
+/* touch */
+#touch{position:fixed;inset:0;pointer-events:none}
+#stick{position:absolute;left:3vw;bottom:5vh;width:min(34vh,190px);height:min(34vh,190px);border-radius:50%;background:#ffffff12;border:2px solid #ffffff30;pointer-events:auto;touch-action:none}
+#knob{position:absolute;left:50%;top:50%;width:38%;height:38%;margin:-19% 0 0 -19%;border-radius:50%;background:#ffffff40}
+.tb{position:absolute;border-radius:50%;background:#ffffff18;border:2px solid #ffffff40;font-weight:700;pointer-events:auto;touch-action:none;display:grid;place-items:center;font-size:15px}
+#tFire{right:calc(270px + 3vw);bottom:6vh;width:min(22vh,110px);height:min(22vh,110px);background:#ff5a3640}
+#tMis{right:calc(270px + 3vw + min(22vh,110px) + 12px);bottom:6vh;width:min(16vh,80px);height:min(16vh,80px)}
+#tFlr{right:calc(270px + 3vw);bottom:calc(6vh + min(22vh,110px) + 12px);width:min(14vh,70px);height:min(14vh,70px)}
+#thr{position:fixed;left:16px;bottom:16px;z-index:2;width:54px;height:min(40vh,210px);border-radius:12px;background:#ffffff12;border:2px solid #ffffff30;pointer-events:auto;touch-action:none}
+#thr i{position:absolute;left:0;right:0;bottom:0;background:#ff5a3655;border-radius:10px}
+#thr span{position:absolute;left:0;right:0;top:4px;text-align:center;font-size:12px}
+@media (max-width:900px){#menu{grid-template-columns:1fr;background:#0b0f14ee}#panel{width:210px;padding:8px 10px}#panel .v{font-size:17px}}
+@media (pointer:coarse){#panel{transform:scale(.9);transform-origin:bottom right}}
+#menu{touch-action:pan-y}
+@media (max-height:520px){
+  #menu{grid-template-columns:1fr;background:#0b0f14ee}
+  #menu .col{max-width:none;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px 18px;padding:12px 16px;align-content:start}
+  #menu .col>*{grid-column:1}
+  #menu .col>#stats,#menu .col>#pros,#menu .col>.check,#menu .col>.row:last-of-type{grid-column:2}
+  #stats{grid-row:1 / span 2}#pros{grid-row:3}.check{grid-row:4}#menu .col>.row:last-of-type{grid-row:5}
+  h1{font-size:30px}.tag,.help{display:none}
+  input[type=text]{min-height:38px;padding:6px 10px;font-size:16px}
+  .jet{padding:6px 8px}.jet b{font-size:17px}.jet i{font-size:12px}
+  .stats{font-size:13px;gap:2px 8px}.pros{font-size:13px}
+  #panel{transform:scale(.72);transform-origin:bottom right}
+  #info,#feed{font-size:12px}#feed div{padding:1px 6px}.sm{min-height:34px;padding:4px 8px;font-size:13px}
+  #warn{top:16%}
+}
+select{font:inherit;font-size:17px;background:#1a2129;border:1px solid var(--line);border-radius:8px;color:var(--ink);padding:9px 12px;min-height:44px}
+@media (pointer:coarse){#ctlw{display:none}#thr{left:calc(3vw + min(34vh,190px) + 18px);bottom:5vh}}
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<canvas id="hud"></canvas>
+<div id="load">Loading Tameem…</div>
+<div id="rotate"><div>Turn your phone sideways<br><small style="color:var(--dim)">This game plays in landscape only</small></div></div>
+
+<section id="menu">
+  <div class="col">
+    <h1>Tameem <span>dogfight</span></h1>
+    <p class="tag">Pick a jet, share the room code, and shoot your friends down over a 100 mile world.</p>
+    <div class="row">
+      <label class="f">Callsign<input id="name" type="text" maxlength="12" autocomplete="off"></label>
+      <label class="f">Room code<input id="code" type="text" maxlength="8" autocomplete="off"></label>
+      <button class="btn ghost" id="invite" type="button" hidden>Copy invite link</button>
+    </div>
+    <div class="jets" id="jets"></div>
+    <div class="stats" id="stats"></div>
+    <p class="pros" id="pros"></p>
+    <label class="f" id="ctlw">Flying controls<select id="ctl"><option value="mouse">Mouse (jet follows the pointer)</option><option value="keys">Keyboard</option></select></label>
+    <label class="check"><input type="checkbox" id="bots" checked> Practice bots when nobody else is in the room</label>
+    <div class="row"><button class="btn" id="go">Take off</button><span id="net">Connecting to online play…</span></div>
+    <p class="help" id="help"></p>
+  </div>
+  <div></div>
+</section>
+
+<div id="game" hidden>
+  <div id="top"><div id="info"></div><div id="topbtns"><button class="sm" id="bScore">Scores</button><button class="sm" id="bCam">Camera</button><button class="sm" id="bSnd" aria-pressed="true">Sound</button><button class="sm" id="bMenu">Leave</button></div><div id="feed"></div></div>
+  <div id="warn"></div>
+  <div id="panel">
+    <div class="l"><span>Health</span><span id="hpv"></span></div>
+    <div id="hp"><i></i></div>
+    <div class="l"><span>Bullets before reload</span><span class="v" id="ammo"></span></div>
+    <div id="rl"><i></i></div>
+    <div class="l" style="margin-top:6px"><span>Missiles</span><span class="v" id="mis"></span></div>
+    <div class="l"><span>Flares</span><span class="v" id="flr"></span></div>
+    <div class="l"><span>Speed</span><span class="v" id="spd"></span></div>
+    <div class="l"><span>Altitude</span><span class="v" id="alt"></span></div>
+    <div class="l"><span>Thr · G</span><span class="v" id="thrv"></span></div>
+  </div>
+  <div id="thr"><i></i><span>THR</span></div>
+  <div id="touch" hidden>
+    <div id="stick"><div id="knob"></div></div>
+    <button class="tb" id="tFire">GUN</button>
+    <button class="tb" id="tMis">MSL</button>
+    <button class="tb" id="tFlr">FLR</button>
+  </div>
+  <div id="score" hidden></div>
+  <div id="over" hidden><div class="box"><h2 id="ovT"></h2><p id="ovP"></p><div class="row" style="justify-content:center"><button class="btn" id="respawn">Respawn</button><button class="btn ghost" id="leave">Leave game</button></div></div></div>
+</div>
+
+<script type="importmap">{"imports":{"three":"./vendor/three/three.module.min.js","three/addons/":"./vendor/three/addons/"}}</script>
+<script>window.TAMEEM_ASSETS = {};</script>
+<script type="module" src="game.js"></script>
+</body>
+</html>
